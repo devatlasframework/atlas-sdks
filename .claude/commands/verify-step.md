@@ -15,6 +15,13 @@ instructions must be fully self-contained — absolute paths only, every require
 listed with where its value comes from, and the preflight checks below included as steps —
 because the user may run them from any terminal, at any cwd, elevated or not.)
 
+**Where this sits.** For a step with anything to see in the browser, the **pre-push click-through**
+(`atlas/docs/runbooks/pre-push-click-through.md`) has already passed in the branch build _before the
+push_; this command runs after the PR exists and proves the plan's **Acceptance** and **Verify** lines
+— API behaviour, security negatives, no-leak comparisons — which a click-through cannot see. Reuse
+the stack and the preflight below rather than rebuilding them; if you are asked to verify a UI step
+that has no executed click-through guide, run that gate first.
+
 ## 1. Resolve scope
 
 - Identify the step: from `$ARGUMENTS`, else from the branch name's ticket → the GitHub issue
