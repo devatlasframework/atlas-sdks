@@ -97,7 +97,8 @@ verify the acceptance criteria live), citing the step's **Governing** spec secti
 user approves the plan, implement it and run the rest of the documented flow: `/write-tests` ·
 `/pre-commit-check` · independent review (the `reviewer` / `security-reviewer` agents, or the
 built-in `/code-review` if the agents aren't in this repo) · `/commit-message` · **wait for the
-user's commit approval** · `/mr-description` · open the PR · **`/verify-step`** (live
+user's commit approval** · **commit locally — and do not push yet** · **the pre-push
+click-through** (below) · `/mr-description` · push and open the PR · **`/verify-step`** (live
 acceptance verification against a real stack — plan the checks, run them, separate
 implementation bugs from verification-process issues; the DoD's "acceptance criteria verified
 live" gate). Then close out **in order**:
@@ -110,11 +111,41 @@ live" gate). Then close out **in order**:
 3. **Dev smoke** once CD lands the merge on `atlas-dev`: confirm the new image SHA is running
    and the step's key behaviour actually works there (not just that pods are up).
 4. **If the step is visible in the browser UI, hand the user a detailed, numbered
-   click-through guide** to exercise the feature themselves in the running app — name the exact
-   environment/host to open (Dev, or local), and for each step give the screen, the control to
-   click, the data to enter, and the concrete result to expect. Make it copy-followable with no
+   click-through guide** to exercise the feature themselves in the running app — the one already
+   executed before the push (`.qa-scratch/<ticket>/click-through.md`), adapted to Dev: name the
+   exact environment/host to open (Dev, or local), and for each step give the screen, the control
+   to click, the data to enter, and the concrete result to expect. Make it copy-followable with no
    guesswork. Skip this **only** when the change has no user-visible surface (pure API/infra/
    migration) — say so explicitly rather than omitting it silently.
+
+### The pre-push click-through (the gate between "committed" and "pushed")
+
+**A step with anything to see in the browser is not pushed until its click-through guide has been
+executed in the running BRANCH build, step by step, and every step passed.** Follow
+`atlas/docs/runbooks/pre-push-click-through.md` exactly; in short:
+
+1. **Run the branch build locally** (never Dev, which runs `develop`): the compose stack's `apps`
+   profile built from the commits just made, after the preflight in the runbook (port 5432,
+   memory, stack proven healthy before the first click).
+2. **Write the numbered guide** at `.qa-scratch/<ticket>/click-through.md`: for each step the
+   screen, the exact control and data, and the concrete result to expect — covering every
+   acceptance criterion, every state the diff added (including fault and unavailable states),
+   what must survive a reload and what must not, the keyboard path, and what must **not**
+   happen (text that must not leave the screen, a request that must not be made).
+3. **Execute it yourself with Claude in Chrome** (a new tab; disposable accounts; test values
+   only), reading the page rather than assuming, recording PASS/FAIL with evidence in the
+   guide's `Result` column, and showing the user the table.
+4. **On a FAIL, fix before anything is pushed:** classify process vs implementation as
+   `/verify-step` does; an implementation bug is fixed in code with a test that would have
+   caught it, the affected gates re-run, the fix committed as a **new** commit, the stack
+   rebuilt, and the guide re-run from the first step the fix could affect. **Never push with a
+   FAIL, a skipped step or an unclassified surprise.**
+5. Put the executed guide in the PR description (`/mr-description` reads it), clean up (disposable
+   accounts, port override, `docker compose down -v`, restart what you stopped), then push.
+
+Skip it **only** when the step has no user-visible surface (pure API/infra/migration/docs/
+tooling), and say so explicitly in the summary and the PR — never silently. The guide you wrote
+here is also what step 4 of the close-out hands the user after the Dev smoke, adapted to Dev.
 
 The Definition of Done and gates are in `CONTRIBUTING.md`.
 
